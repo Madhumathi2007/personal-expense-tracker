@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Personal Expense Tracker</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 25px;
+            font-family: Arial, sans-serif;
+            background: #f3f5fa;
+            color: #263247;
+        }
+
+        .container {
+            max-width: 1050px;
+            margin: auto;
+        }
+
+        h1 {
+            color: #263c70;
+        }
+
+        .subtitle {
+            color: #68758a;
+        }
+
+        .cards {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            margin: 25px 0;
+        }
+
+        .card {
+            flex: 1;
+            min-width: 200px;
+            padding: 22px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 3px 12px #0000000d;
+        }
+
+        .card h3 {
+            color: #68758a;
+            margin-top: 0;
+        }
+
+        .card p {
+            font-size: 25px;
+            font-weight: bold;
+            color: #263c70;
+        }
+
+        .panel {
+            background: white;
+            padding: 25px;
+            margin: 20px 0;
+            border-radius: 12px;
+            box-shadow: 0 3px 12px #0000000d;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0 15px;
+            border: 1px solid #d5dbea;
+            border-radius: 7px;
+        }
+
+        button, .btn {
+            display: inline-block;
+            padding: 11px 17px;
+            background: #405cc4;
+            color: white;
+            border: none;
+            border-radius: 7px;
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        .delete {
+            background: #dc4b4b;
+        }
+
+        .edit {
+            background: #239b79;
+        }
+
+        .export {
+            background: #239b79;
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px;
+        }
+
+        th, td {
+            padding: 13px;
+            text-align: left;
+            border-bottom: 1px solid #e8eaf0;
+        }
+
+        th {
+            background: #edf1fc;
+        }
+
+        .actions {
+            display: flex;
+            gap: 6px;
+        }
+
+        .actions form {
+            margin: 0;
+        }
+
+        .actions button {
+            padding: 8px 10px;
+        }
+
+        .message {
+            padding: 12px;
+            background: #e5f7ed;
+            border-radius: 7px;
+            margin: 10px 0;
+        }
+
+        @media(max-width: 600px) {
+            body {
+                padding: 12px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+<div class="container">
+
+    <h1>Personal Expense Tracker</h1>
+    <p class="subtitle">Manage your money. Track your spending. Save smarter.</p>
+
+    {% with messages = get_flashed_messages() %}
+        {% for message in messages %}
+            <div class="message">{{ message }}</div>
+        {% endfor %}
+    {% endwith %}
+
+    <div class="cards">
+        <div class="card">
+            <h3>Total Expenses</h3>
+            <p>₹{{ "%.2f"|format(total) }}</p>
+        </div>
+
+        <div class="card">
+            <h3>This Month</h3>
+            <p>₹{{ "%.2f"|format(month_total) }}</p>
+        </div>
+
+        <div class="card">
+            <h3>Number of Expenses</h3>
+            <p>{{ expenses|length }}</p>
+        </div>
+    </div>
+
+    <div class="panel">
+        <h2>{{ "Edit Expense" if editing else "Add New Expense" }}</h2>
+
+        <form method="POST" action="{{ url_for('index') }}">
+
+            <input type="hidden" name="expense_id"
+                   value="{{ editing.id if editing else '' }}">
+
+            <label>Category</label>
+            <select name="category" required>
+                {% for category in categories %}
+                    <option value="{{ category }}"
+                        {% if editing and editing.category == category %}
+                            selected
+                        {% endif %}>
+                        {{ category }}
+                    </option>
+                {% endfor %}
+            </select>
+
+            <label>Description</label>
+            <input type="text" name="description"
+                   placeholder="Enter expense description"
+                   value="{{ editing.description if editing else '' }}">
+
+            <label>Amount (₹)</label>
+            <input type="number" name="amount"
+                   step="0.01" min="0.01" required
+                   placeholder="Enter amount"
+                   value="{{ editing.amount if editing else '' }}">
+
+            <label>Expense Date</label>
+            <input type="date" name="expense_date"
+                   required
+                   value="{{ editing.expense_date if editing else today }}">
+
+            <button type="submit">
+                {{ "Update Expense" if editing else "Add Expense" }}
+            </button>
+
+            {% if editing %}
+                <a href="{{ url_for('index') }}" class="btn">
+                    Cancel
+                </a>
+            {% endif %}
+
+        </form>
+    </div>
+
+    <div class="panel">
+        <h2>Expense History</h2>
+
+        <form method="GET" action="{{ url_for('index') }}">
+
+            <input type="text" name="search"
+                   placeholder="Search expenses..."
+                   value="{{ search }}">
+
+            <select name="category">
+                <option value="">All Categories</option>
+
+                {% for category in categories %}
+                    <option value="{{ category }}"
+                        {% if selected_category == category %}
+                            selected
+                        {% endif %}>
+                        {{ category }}
+                    </option>
+                {% endfor %}
+            </select>
+
+            <button type="submit">Search / Filter</button>
+            <a href="{{ url_for('index') }}" class="btn">
+                Clear
+            </a>
+
+        </form>
+
+        <a href="{{ url_for('export_expenses') }}"
+           class="btn export">
+            Export CSV
+        </a>
+
+        <br><br>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Category</th>
+                        <th>Description</th>
+                        <th>Amount</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for expense in expenses %}
+                    <tr>
+                        <td>{{ expense.expense_date }}</td>
+                        <td>{{ expense.category }}</td>
+                        <td>{{ expense.description }}</td>
+                        <td>₹{{ "%.2f"|format(expense.amount) }}</td>
+
+                        <td>
+                            <div class="actions">
+
+                                <a class="btn edit"
+                                   href="{{ url_for('index', edit=expense.id) }}">
+                                    Edit
+                                </a>
+
+                                <form method="POST"
+                                      action="{{ url_for('delete_expense', expense_id=expense.id) }}"
+                                      onsubmit="return confirm('Delete this expense?');">
+
+                                    <button class="delete" type="submit">
+                                        Delete
+                                    </button>
+
+                                </form>
+
+                            </div>
+                        </td>
+                    </tr>
+
+                    {% else %}
+                    <tr>
+                        <td colspan="5">
+                            No expenses found. Add your first expense!
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <p style="text-align:center;color:#68758a;">
+        Personal Expense Tracker | Built with Python and Flask
+    </p>
+
+</div>
+</body>
+</html>
